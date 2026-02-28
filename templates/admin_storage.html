@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Storage Management - WeirDing{% endblock %}
+
+{% block nav_storage %}text-kj-accent bg-kj-accent/10{% endblock %}
+
+{% block content %}
+<div class="p-6 space-y-6">
+  <h1 class="text-3xl font-bold">Storage Management</h1>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-3 gap-4 bg-kj-card border border-kj-border rounded-lg p-4">
+    <div>
+      <p class="text-xs text-kj-muted mb-1">Total Files</p>
+      <p class="text-2xl font-bold">{{ file_count }}</p>
+    </div>
+    <div>
+      <p class="text-xs text-kj-muted mb-1">Total Size</p>
+      <p class="text-2xl font-bold">{{ total_size_mb }}MB</p>
+    </div>
+    <div>
+      <p class="text-xs text-kj-muted mb-1">Output Directory</p>
+      <p class="text-xs text-kj-accent font-mono">{{ output_dir }}</p>
+    </div>
+  </div>
+
+  <!-- Cleanup controls -->
+  <div class="bg-kj-card border border-kj-border rounded-lg p-4 space-y-3">
+    <h2 class="text-lg font-semibold">Cleanup Options</h2>
+
+    <button hx-post="/api/storage/cleanup-old?days=30"
+            hx-confirm="Delete files older than 30 days?"
+            class="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 rounded transition">
+      Clean Files > 30 Days
+    </button>
+  </div>
+
+  <!-- File list -->
+  <div class="bg-kj-card border border-kj-border rounded-lg overflow-hidden">
+    <div class="px-4 py-3 border-b border-kj-border bg-kj-bg/50">
+      <h2 class="font-semibold">Output Files ({{ file_count }})</h2>
+    </div>
+
+    {% if files %}
+    <div class="divide-y divide-kj-border">
+      {% for file in files %}
+      <div class="px-4 py-3 flex items-center justify-between hover:bg-kj-bg/50 transition">
+        <div class="flex-1">
+          <p class="font-mono text-sm text-kj-text">{{ file.name }}</p>
+          <p class="text-xs text-kj-muted">{{ file.size_mb }} MB • {{ file.created }}</p>
+        </div>
+        <button hx-delete="/api/storage/files/{{ file.name }}"
+                hx-confirm="Delete {{ file.name }}?"
+                class="px-3 py-1 text-sm text-red-400 hover:text-red-300 transition">
+          Delete
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="px-4 py-6 text-center text-kj-muted">
+      No files in output directory
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+// Handle storage updated event (reload after delete)
+document.addEventListener('storageUpdated', () => {
+  setTimeout(() => location.reload(), 1000);
+});
+</script>
+{% endblock %}

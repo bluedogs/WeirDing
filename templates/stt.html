@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Quick STT{% endblock %}
+
+{% block nav_stt %}text-kj-accent bg-kj-accent/10{% endblock %}
+
+{% block content %}
+<div class="p-6 space-y-6">
+  <h1 class="text-3xl font-bold">Quick Speech-to-Text</h1>
+  <p class="text-kj-muted">Upload an audio file to transcribe it to text.</p>
+
+  <!-- Upload form -->
+  <form id="stt-form"
+        hx-post="/api/stt/transcribe"
+        hx-encoding="multipart/form-data"
+        class="space-y-4 bg-kj-card border border-kj-border rounded-lg p-4">
+
+    <div>
+      <label for="audio-file" class="block text-sm font-medium mb-2">
+        Audio File
+      </label>
+      <input type="file"
+             id="audio-file"
+             name="file"
+             accept="audio/*"
+             required
+             class="block w-full text-sm border border-kj-border rounded-lg p-2 bg-kj-bg text-kj-text">
+      <p class="text-xs text-kj-muted mt-1">
+        Formats: MP3, WAV, OGG, M4A • Max 100MB
+      </p>
+    </div>
+
+    <button type="submit"
+            class="inline-flex items-center gap-2 px-4 py-2 bg-kj-accent hover:bg-kj-accent/80 text-white font-medium rounded-lg transition-colors">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 13l-7 7-7-7m0-6l7-7 7 7" />
+      </svg>
+      Transcribe
+    </button>
+  </form>
+
+  <!-- Result section (hidden until transcription starts) -->
+  <div id="stt-result" class="hidden space-y-3">
+    <h2 class="text-xl font-semibold">Transcription Result</h2>
+
+    <div id="stt-status" class="text-sm text-kj-muted">
+      <!-- Polling status shown here -->
+    </div>
+
+    <textarea id="stt-text"
+              rows="8"
+              class="w-full p-3 bg-kj-bg border border-kj-border rounded-lg text-kj-text font-mono text-sm"
+              placeholder="Transcribed text will appear here..."></textarea>
+
+    <div class="flex gap-2">
+      <button id="copy-btn"
+              class="px-3 py-1 text-sm bg-kj-accent/20 hover:bg-kj-accent/30 text-kj-accent rounded transition">
+        Copy to Clipboard
+      </button>
+      <button id="clear-btn"
+              class="px-3 py-1 text-sm bg-kj-border hover:bg-kj-border/80 text-kj-text rounded transition">
+        Clear
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Handle STT task started event
+document.addEventListener('sttTaskStarted', (event) => {
+  const taskId = event.detail.task_id;
+  document.getElementById('stt-result').classList.remove('hidden');
+  document.getElementById('stt-status').textContent = 'Transcribing...';
+
+  // Poll for result every 2 seconds
+  const pollInterval = setInterval(async () => {
+    const response = await fetch(`/api/stt/result/${taskId}`);
+    const data = await response.json();
+
+    if (data.status === 'success') {
+      clearInterval(pollInterval);
+      document.getElementById('stt-status').textContent = 'Done!';
+      document.getElementById('stt-text').value = data.text;
+    } else if (data.status === 'error') {
+      clearInterval(pollInterval);
+      document.getElementById('stt-status').textContent = `Error: ${data.message}`;
+    } else if (data.status === 'pending') {
+      document.getElementById('stt-status').textContent = 'Transcribing... (still processing)';
+    }
+  }, 2000);
+});
+
+// Copy to clipboard
+document.getElementById('copy-btn').addEventListener('click', () => {
+  const text = document.getElementById('stt-text').value;
+  if (text) {
+    navigator.clipboard.writeText(text).then(() => {
+      document.body.dispatchEvent(new CustomEvent('showToast', {
+        detail: { message: 'Copied to clipboard', type: 'success' }
+      }));
+    });
+  }
+});
+
+// Clear form
+document.getElementById('clear-btn').addEventListener('click', () => {
+  document.getElementById('stt-result').classList.add('hidden');
+  document.getElementById('stt-form').reset();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#0f0f14"/>
+  <text x="16" y="23" font-family="Georgia, serif" font-size="22" font-weight="bold"
+        text-anchor="middle" fill="#7c5cfc">WD</text>
+</svg>
