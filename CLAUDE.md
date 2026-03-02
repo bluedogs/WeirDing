@@ -74,7 +74,7 @@ models/
 engine/
   tts.py                # TTSEngine class: load()/unload(), generate_clone(), generate_design().
   parsers.py            # parse_document() dispatcher. EPUB (ebooklib+BS4, zipfile fallback) and TXT.
-  chunker.py            # split_into_chunks() — sentence-boundary-aware, default 1500 words.
+  chunker.py            # split_into_chunks() — sentence-boundary-aware, default 200 words.
   assembler.py          # assemble_chunks() — trim silence, normalize, concatenate, export.
 tasks/
   tts_tasks.py          # Celery app + tasks: generate_tts, narrate_document.
