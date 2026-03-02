@@ -64,7 +64,7 @@ sudo systemctl start redis-server
 The worker loads the TTS model onto the GPU and processes narration jobs.
 
 ```bash
-uv run weirding/worker.py
+uv run worker.py
 ```
 
 > The worker runs with `--concurrency=1` because Qwen3-TTS is GPU-bound. One job at a time.
@@ -72,7 +72,7 @@ uv run weirding/worker.py
 ### 4. Start the web server
 
 ```bash
-uv run weirding/weirding.py
+uv run app.py
 ```
 
 Open [http://localhost:8400](http://localhost:8400) in your browser.
@@ -82,7 +82,7 @@ Open [http://localhost:8400](http://localhost:8400) in your browser.
 The included `setup.sh` script automates server provisioning:
 
 ```bash
-bash weirding/setup.sh
+bash setup.sh
 ```
 
 It will:
@@ -138,37 +138,41 @@ All settings are controlled via environment variables with the `WEIRDING_` prefi
 ## Project structure
 
 ```
-weirding/
-  weirding.py          # FastAPI app entry point (PEP 723)
-  worker.py             # Celery worker entry point (PEP 723)
-  config.py             # Configuration with env var overrides
-  models/
-    db.py               # SQLite schema (voices, jobs, chapters)
-    seed_voices.py      # Seed 10 Ephergent character voices
-  engine/
-    tts.py              # TTSEngine — model lifecycle and generation
-    parsers.py          # EPUB and TXT document parsing
-    chunker.py          # Sentence-boundary-aware text splitting
-    assembler.py        # Audio concatenation and silence trimming
-  tasks/
-    tts_tasks.py        # Celery tasks (generate_tts, narrate_document)
-  templates/
-    base.html           # Layout with sidebar nav
-    index.html          # Dashboard — stats and job list
-    tts.html            # Quick TTS form
-    voices.html         # Voice library grid
-    voice_add.html      # Voice creation (design + clone)
-    voice_edit.html     # Voice edit form
-    narrate.html        # Document upload and narration
-    job_detail.html     # Job progress with live polling
-    error.html          # Styled 404/500 error page
-  static/
-    css/style.css       # Custom styles and animations
-    js/htmx.min.js      # HTMX 2.0.4 (vendored)
-    js/toast.js         # Toast notification listener
-    js/redirect.js      # HTMX redirect listener
-setup.sh                # Server provisioning script
-update.sh               # Pull latest, restart services
+app.py               # FastAPI app entry point (PEP 723)
+worker.py            # Celery worker entry point (PEP 723)
+config.py            # Configuration with env var overrides
+characters_data.py   # Ephergent character voice profiles (shared with seed_voices.py)
+models/
+  db.py              # SQLite schema (voices, jobs, chapters)
+  seed_voices.py     # Seed 10 Ephergent character voices on startup
+engine/
+  tts.py             # TTSEngine — model lifecycle and generation
+  parsers.py         # EPUB and TXT document parsing
+  chunker.py         # Sentence-boundary-aware text splitting
+  assembler.py       # Audio concatenation and silence trimming
+tasks/
+  tts_tasks.py       # Celery tasks (generate_tts, narrate_document, transcribe_audio)
+templates/
+  base.html          # Layout with sidebar nav
+  index.html         # Dashboard — stats and job list
+  tts.html           # Quick TTS form
+  stt.html           # Speech-to-text transcription
+  voices.html        # Voice library grid
+  voice_add.html     # Voice creation (design + clone)
+  voice_edit.html    # Voice edit form
+  narrate.html       # Document upload and narration
+  job_detail.html    # Job progress with live polling
+  admin_storage.html # Storage administration
+  error.html         # Styled 404/500 error page
+static/
+  css/style.css      # Custom styles and animations
+  js/htmx.min.js     # HTMX 2.0.4 (vendored)
+  js/toast.js        # Toast notification listener
+  js/redirect.js     # HTMX redirect listener
+ephergent_voices/    # Reference WAV files for the 10 pre-seeded character voices
+setup.sh             # Server provisioning script
+update.sh            # Pull latest, restart services
+uninstall.sh         # Reverse setup.sh
 ```
 
 ## Architecture
