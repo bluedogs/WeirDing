@@ -5,6 +5,13 @@ __pycache__/
 *.egg-info/
 .eggs/
 
+# uv
+uv.lock
+.python-version
+
+# Logs
+*.log
+
 # Environments
 .env
 .env.*
@@ -21,7 +28,6 @@ venv/
 *.swo
 
 # Project runtime / user data
-kaijucast/
 clone_voices/
 example_epubs/
 data/
