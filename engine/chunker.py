@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 
-def split_into_chunks(text: str, chunk_size: int = 1500) -> list[str]:
+def split_into_chunks(text: str, chunk_size: int = 200) -> list[str]:
     """Split *text* into chunks of at most *chunk_size* words.
 
     The splitter tries to break on sentence-ending punctuation (.!?) first.

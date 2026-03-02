@@ -28,6 +28,7 @@ venv/
 *.swo
 
 # Project runtime / user data
+docs/plans/
 clone_voices/
 example_epubs/
 data/

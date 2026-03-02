@@ -10,6 +10,8 @@ Audiobook narration engine powered by [Qwen3-TTS](https://github.com/QwenLM/Qwen
 
 WeirDing is a single-user web application built with FastAPI, Celery, and HTMX. It ships with 10 pre-seeded character voices from [The Ephergent](https://ephergent.com) fiction project, and supports creating new voices via voice cloning or voice design.
 
+The name is a nod to the *Weirding Module* from Dune — a device that weaponizes sound and voice. WeirDing does the same, just for audiobooks.
+
 ## Documentation
 
 - [API Reference](docs/API.md) — Complete REST API documentation for all endpoints
