@@ -103,7 +103,7 @@ All env vars use the `WEIRDING_` prefix. Defined in `config.py`.
 | `WEIRDING_PORT` | `8400` | Web server port |
 | `WEIRDING_REDIS_URL` | `redis://localhost:6379/1` | Uses DB 1 (not default 0) |
 | `WEIRDING_MODEL_SIZE` | `auto` | auto/small/large — auto picks large if >= 8GB VRAM |
-| `WEIRDING_CHUNK_SIZE_WORDS` | `1500` | Lower = less VRAM per chunk |
+| `WEIRDING_CHUNK_SIZE_WORDS` | `200` | Lower = less VRAM per chunk |
 | `WEIRDING_EPHERGENT_REPO` | parent of the repo root | Directory containing characters_data.py |
 
 ## Common Pitfalls

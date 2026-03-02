@@ -166,9 +166,11 @@ templates/
   error.html         # Styled 404/500 error page
 static/
   css/style.css      # Custom styles and animations
+  css/toast.css      # Toast notification styles
   js/htmx.min.js     # HTMX 2.0.4 (vendored)
   js/toast.js        # Toast notification listener
   js/redirect.js     # HTMX redirect listener
+  favicon.svg        # App favicon
 ephergent_voices/    # Reference WAV files for the 10 pre-seeded character voices
 setup.sh             # Server provisioning script
 update.sh            # Pull latest, restart services
