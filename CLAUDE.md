@@ -78,7 +78,18 @@ engine/
   assembler.py          # assemble_chunks() — trim silence, normalize, concatenate, export.
 tasks/
   tts_tasks.py          # Celery app + tasks: generate_tts, narrate_document.
-templates/              # Jinja2 templates. base.html has sidebar nav.
+templates/              # Jinja2 templates.
+  base.html             # Layout with sidebar nav.
+  index.html            # Dashboard — stats and job list.
+  tts.html              # Quick TTS form.
+  stt.html              # Speech-to-text transcription form.
+  voices.html           # Voice library grid.
+  voice_add.html        # Voice creation (design + clone).
+  voice_edit.html       # Voice edit form.
+  narrate.html          # Document upload and narration.
+  job_detail.html       # Job progress with live polling.
+  admin_storage.html    # Storage administration.
+  error.html            # Styled 404/500 error page.
 static/                 # Vendored HTMX, custom CSS, toast/redirect JS.
 ```
 
@@ -93,7 +104,7 @@ All env vars use the `WEIRDING_` prefix. Defined in `config.py`.
 | `WEIRDING_REDIS_URL` | `redis://localhost:6379/1` | Uses DB 1 (not default 0) |
 | `WEIRDING_MODEL_SIZE` | `auto` | auto/small/large — auto picks large if >= 8GB VRAM |
 | `WEIRDING_CHUNK_SIZE_WORDS` | `1500` | Lower = less VRAM per chunk |
-| `WEIRDING_EPHERGENT_REPO` | parent of weirding dir | Location of characters_data.py |
+| `WEIRDING_EPHERGENT_REPO` | parent of the repo root | Directory containing characters_data.py |
 
 ## Common Pitfalls
 
@@ -112,7 +123,7 @@ All env vars use the `WEIRDING_` prefix. Defined in `config.py`.
 
 ## Character Data
 
-The 10 Ephergent characters are defined in `characters_data.py` at the repo root (single source of truth). `seed_voices.py` imports from it and populates SQLite on startup. Reference audio lives in `ephergent_voices/*.wav` in the parent repo.
+The 10 Ephergent characters are defined in `characters_data.py` at the repo root (single source of truth). `seed_voices.py` imports from it and populates SQLite on startup. Reference audio lives in `ephergent_voices/*.wav` in the repo root.
 
 ## Known Issues
 
