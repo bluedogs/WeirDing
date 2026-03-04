@@ -2,6 +2,8 @@
 
 Manages model lifecycle (load / unload) and exposes high-level methods
 for voice cloning and voice design generation.
+
+Supports CUDA (NVIDIA), MPS (Apple Silicon), and CPU backends.
 """
 from __future__ import annotations
 
@@ -19,13 +21,41 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def _detect_device(requested: str) -> str:
+    """Resolve device string to an available backend.
+
+    Args:
+        requested: ``"auto"``, ``"cuda"``, ``"mps"``, or ``"cpu"``.
+
+    Returns:
+        Concrete device string (e.g. ``"cuda:0"``, ``"mps"``, ``"cpu"``).
+    """
+    import torch
+
+    if requested == "auto":
+        if torch.cuda.is_available():
+            return "cuda:0"
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            return "mps"
+        return "cpu"
+    if requested == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA requested but not available.")
+        return "cuda:0"
+    if requested == "mps":
+        if not (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()):
+            raise RuntimeError("MPS requested but not available.")
+        return "mps"
+    return "cpu"
+
+
 class TTSEngine:
     """Wraps Qwen3-TTS model loading and inference.
 
     Typical usage::
 
         engine = TTSEngine()
-        engine.load("auto")              # auto-detect VRAM and pick size
+        engine.load("auto", device="auto")
         wav, sr = engine.generate_design("Hello world", "A calm female voice.")
         engine.unload()
     """
@@ -33,69 +63,80 @@ class TTSEngine:
     def __init__(self) -> None:
         self._clone_model = None
         self._design_model = None
-        self._device: str = "cuda:0"
+        self._device: str = "cpu"
         self._size: Optional[str] = None
 
     # ------------------------------------------------------------------
     # Lifecycle
     # ------------------------------------------------------------------
 
-    def load(self, size: str = "auto") -> None:
+    def load(self, size: str = "auto", device: str = "auto") -> None:
         """Load both clone and design models.
 
         Args:
             size: ``"large"`` (1.7B), ``"small"`` (0.6B), or ``"auto"``
-                  which picks large when >= 8 GB VRAM is available.
+                  which picks large when >= 8 GB VRAM is available (CUDA only;
+                  MPS and CPU default to small).
+            device: ``"auto"``, ``"cuda"``, ``"mps"``, or ``"cpu"``.
         """
         import torch
         from qwen_tts import Qwen3TTSModel
 
+        self._device = _detect_device(device)
         logger.info("=== TTSEngine.load() called ===")
-        logger.info(f"  size parameter: {size}")
         logger.info(f"  device: {self._device}")
 
-        if not torch.cuda.is_available():
-            logger.error("  CUDA is not available!")
-            raise RuntimeError("CUDA is not available. TTSEngine requires an NVIDIA GPU.")
+        # Pick dtype: bfloat16 only on CUDA; float32 for MPS/CPU
+        is_cuda = self._device.startswith("cuda")
+        dtype = torch.bfloat16 if is_cuda else torch.float32
 
-        logger.info(f"  CUDA available: {torch.cuda.is_available()}")
-        logger.info(f"  CUDA device count: {torch.cuda.device_count()}")
-        logger.info(f"  CUDA device name: {torch.cuda.get_device_name(0)}")
+        # Extra kwargs for from_pretrained
+        extra_kwargs: dict = {}
+        if self._device == "mps":
+            # FlashAttention2 is unavailable on MPS
+            extra_kwargs["attn_implementation"] = "sdpa"
 
-        dtype = torch.bfloat16
-
+        # Auto-detect model size
         if size == "auto":
-            vram_gb = torch.cuda.get_device_properties(0).total_mem / (1024 ** 3) \
-                if hasattr(torch.cuda.get_device_properties(0), "total_mem") else \
-                torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
-            use_large = vram_gb >= 8
-            logger.info(f"  Auto-detected VRAM: {vram_gb:.2f} GB")
+            if is_cuda:
+                props = torch.cuda.get_device_properties(0)
+                vram_gb = getattr(props, "total_mem", None) or props.total_memory
+                vram_gb /= 1024 ** 3
+                use_large = vram_gb >= 8
+                logger.info(f"  Auto-detected VRAM: {vram_gb:.2f} GB")
+            else:
+                # MPS/CPU: default to small — user can override with WEIRDING_MODEL_SIZE=large
+                use_large = False
+                logger.info("  Non-CUDA device — defaulting to small model")
         else:
             use_large = size == "large"
 
         self._size = "large" if use_large else "small"
         logger.info(f"  Selected model size: {self._size}")
+        logger.info(f"  dtype: {dtype}")
 
         clone_name = (
             "Qwen/Qwen3-TTS-12Hz-1.7B-Base" if use_large
             else "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
         )
-        design_name = (
-            "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign" if use_large
-            else "Qwen/Qwen3-TTS-12Hz-0.6B-VoiceDesign"
-        )
+        # VoiceDesign model only exists at 1.7B size; 0.6B has no equivalent
+        design_name = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign" if use_large else None
 
         logger.info(f"  Loading clone model: {clone_name}")
         self._clone_model = Qwen3TTSModel.from_pretrained(
-            clone_name, device_map=self._device, dtype=dtype,
+            clone_name, device_map=self._device, dtype=dtype, **extra_kwargs,
         )
         logger.info("  Clone model loaded successfully")
 
-        logger.info(f"  Loading design model: {design_name}")
-        self._design_model = Qwen3TTSModel.from_pretrained(
-            design_name, device_map=self._device, dtype=dtype,
-        )
-        logger.info("  Design model loaded successfully")
+        if design_name:
+            logger.info(f"  Loading design model: {design_name}")
+            self._design_model = Qwen3TTSModel.from_pretrained(
+                design_name, device_map=self._device, dtype=dtype, **extra_kwargs,
+            )
+            logger.info("  Design model loaded successfully")
+        else:
+            self._design_model = None
+            logger.info("  Design model skipped (not available at 0.6B size)")
 
     def unload(self) -> None:
         """Free GPU memory by deleting loaded models."""
@@ -109,10 +150,16 @@ class TTSEngine:
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+        elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
 
     @property
     def is_loaded(self) -> bool:
-        return self._clone_model is not None and self._design_model is not None
+        return self._clone_model is not None
+
+    @property
+    def device(self) -> str:
+        return self._device
 
     # ------------------------------------------------------------------
     # Generation

@@ -8,7 +8,8 @@ import soundfile as sf
 from celery import Celery
 
 from weirding.config import (
-    AUDIO_BITRATE, CHUNK_DIR, CREATOR_TAG, MAX_RETRIES, OUTPUT_DIR, REDIS_URL,
+    AUDIO_BITRATE, CHUNK_DIR, CREATOR_TAG, DEVICE, MAX_RETRIES, MODEL_SIZE,
+    OUTPUT_DIR, REDIS_URL,
 )
 from weirding.engine.assembler import assemble_chunks, tag_audio_file
 from weirding.engine.tts import TTSEngine
@@ -42,11 +43,29 @@ def get_engine() -> TTSEngine:
         logger.info("  Engine not loaded, initializing...")
         _engine = TTSEngine()
         logger.info("  Loading models (this may take a while)...")
-        _engine.load()
-        logger.info(f"  Models loaded successfully (size={_engine._size})")
+        _engine.load(size=MODEL_SIZE, device=DEVICE)
+        logger.info(f"  Models loaded successfully (size={_engine._size}, device={_engine.device})")
     else:
         logger.info("  Engine already loaded and ready")
     return _engine
+
+
+def _clear_device_cache_and_log(label: str) -> None:
+    """Clear accelerator cache and log memory usage."""
+    import torch
+
+    if torch.cuda.is_available() and _engine and _engine.device.startswith("cuda"):
+        torch.cuda.empty_cache()
+        alloc_gb = torch.cuda.memory_allocated() / (1024 ** 3)
+        reserved_gb = torch.cuda.memory_reserved() / (1024 ** 3)
+        logger.info("%s VRAM: %.2fGB alloc / %.2fGB reserved", label, alloc_gb, reserved_gb)
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available() and _engine and _engine.device == "mps":
+        torch.mps.empty_cache()
+        if hasattr(torch.mps, "current_allocated_memory"):
+            alloc_mb = torch.mps.current_allocated_memory() / (1024 ** 2)
+            logger.info("%s MPS memory: %.0fMB allocated", label, alloc_mb)
+        else:
+            logger.info("%s MPS cache cleared", label)
 
 @app.task(bind=True, name="weirding.generate_tts")
 def generate_tts(self, text: str, voice_id: int, voice_type: str,
@@ -152,17 +171,7 @@ def narrate_document(self, job_id: int, chunks: list[str],
                 wav_files.append(chunk_path)
                 success = True
 
-                # Clear VRAM cache and log usage after each chunk
-                # (For designed voices, monitor "Designed voice chunk N/M peak amplitude" lines above)
-                import torch
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
-                    alloc_gb = torch.cuda.memory_allocated() / (1024 ** 3)
-                    reserved_gb = torch.cuda.memory_reserved() / (1024 ** 3)
-                    logger.info(
-                        "Chunk %d/%d done. VRAM: %.2fGB alloc / %.2fGB reserved",
-                        i + 1, total, alloc_gb, reserved_gb,
-                    )
+                _clear_device_cache_and_log(f"Chunk {i + 1}/{total} done.")
                 break
             except Exception as e:
                 if attempt < MAX_RETRIES - 1:
@@ -306,17 +315,9 @@ def regenerate_chapter(
                     wav_files.append(chunk_path)
                     success = True
 
-                    # Clear VRAM cache and log usage after each chunk
-                    # (For designed voices, monitor "Designed voice chunk N/M peak amplitude" lines above)
-                    import torch
-                    if torch.cuda.is_available():
-                        torch.cuda.empty_cache()
-                        alloc_gb = torch.cuda.memory_allocated() / (1024 ** 3)
-                        reserved_gb = torch.cuda.memory_reserved() / (1024 ** 3)
-                        logger.info(
-                            "Chapter %d chunk %d/%d done. VRAM: %.2fGB alloc / %.2fGB reserved",
-                            chapter_idx, i + 1, len(chunks), alloc_gb, reserved_gb,
-                        )
+                    _clear_device_cache_and_log(
+                        f"Chapter {chapter_idx} chunk {i + 1}/{len(chunks)} done."
+                    )
                     break
                 except Exception as e:
                     if attempt < MAX_RETRIES - 1:

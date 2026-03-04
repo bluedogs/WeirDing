@@ -1,0 +1,65 @@
+# syntax=docker/dockerfile:1
+# .dockerignore — Reduce Docker build context size
+
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Documentation
+docs/_build/
+*.md
+!README.md
+!CLAUDE.md
+
+# Data
+weirding/
+~/weirding/
+.env
+.env.local
+.env.*.local
+
+# Docker
+docker-compose.override.yml
+Dockerfile*
+.dockerignore
+
+# Other
+*.log
+*.pot
+*.mo
+.env
+.env.local
+.editorconfig

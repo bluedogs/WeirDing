@@ -16,6 +16,7 @@ HOST = os.environ.get("WEIRDING_HOST", "0.0.0.0")
 PORT = int(os.environ.get("WEIRDING_PORT", "8400"))
 REDIS_URL = os.environ.get("WEIRDING_REDIS_URL", "redis://localhost:6379/1")
 MODEL_SIZE = os.environ.get("WEIRDING_MODEL_SIZE", "auto")
+DEVICE = os.environ.get("WEIRDING_DEVICE", "auto")  # auto/cuda/mps/cpu
 AUDIO_FORMAT = os.environ.get("WEIRDING_AUDIO_FORMAT", "mp3")
 AUDIO_BITRATE = os.environ.get("WEIRDING_AUDIO_BITRATE", "128k")
 CHUNK_SIZE_WORDS = int(os.environ.get("WEIRDING_CHUNK_SIZE_WORDS", "200"))

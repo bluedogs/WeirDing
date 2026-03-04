@@ -30,9 +30,17 @@ if 'weirding' not in sys.modules:
     _pkg.__file__ = str(_REPO_DIR / '__init__.py')
     sys.modules['weirding'] = _pkg
 
-from weirding.config import ensure_dirs
+from weirding.config import DEVICE, ensure_dirs
 from weirding.tasks.tts_tasks import app
 
 if __name__ == "__main__":
     ensure_dirs()
-    app.worker_main(["worker", "--loglevel=info", "--concurrency=1", "-Q", "weirding"])
+
+    # prefork (fork()) crashes with MPS/Metal on macOS — use solo pool for non-CUDA
+    import torch
+    if DEVICE == "cuda" or (DEVICE == "auto" and torch.cuda.is_available()):
+        pool = "prefork"
+    else:
+        pool = "solo"
+
+    app.worker_main(["worker", "--loglevel=info", "--concurrency=1", f"--pool={pool}", "-Q", "weirding"])

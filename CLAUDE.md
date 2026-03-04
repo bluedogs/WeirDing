@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-WeirDing is a single-user web application for audiobook narration and voice management, powered by Qwen3-TTS on NVIDIA GPU. FastAPI serves the web UI, Celery processes TTS jobs on the GPU, Redis brokers between them, and SQLite stores all state.
+WeirDing is a single-user web application for audiobook narration and voice management, powered by Qwen3-TTS. FastAPI serves the web UI, Celery processes TTS jobs on GPU (NVIDIA CUDA or Apple Silicon MPS) or CPU, Redis brokers between them, and SQLite stores all state.
 
 ## Running the App
 
@@ -25,6 +25,24 @@ Useful env overrides:
 ```bash
 WEIRDING_WORK_DIR=/tmp/weirding_test uv run app.py  # custom data dir
 WEIRDING_MODEL_SIZE=small uv run worker.py          # force 0.6B model
+WEIRDING_DEVICE=cpu uv run worker.py                # force CPU fallback
+```
+
+### Hybrid Dev Mode (macOS / Apple Silicon)
+
+Redis runs in Docker (via Colima), app and worker run natively to access MPS GPU:
+
+```bash
+# One-time: start Colima
+colima start --cpu 4 --memory 8 --disk 50
+
+# Option A: convenience script (starts everything)
+bash scripts/dev.sh
+
+# Option B: manual (three terminals)
+docker compose up -d                # Redis
+uv run worker.py                    # Celery worker (MPS GPU)
+uv run app.py                       # FastAPI (:8400)
 ```
 
 ## Tech Stack
@@ -41,9 +59,10 @@ WEIRDING_MODEL_SIZE=small uv run worker.py          # force 0.6B model
 ```
 Browser (HTMX) ──> FastAPI (async, aiosqlite) ──> SQLite
                         │
-                        ├──> Celery + Redis ──> Worker (sync, sqlite3, GPU)
+                        ├──> Celery + Redis ──> Worker (sync, sqlite3, GPU/CPU)
                         │                          │
                         │                     Qwen3-TTS models (singleton)
+                        │                     Device: CUDA / MPS / CPU (auto-detected)
                         │
                         └── StaticFiles mounts: /static, /audio/voices, /audio/output
 ```
@@ -58,7 +77,7 @@ Browser (HTMX) ──> FastAPI (async, aiosqlite) ──> SQLite
 
 **StaticFiles directory validation.** `StaticFiles(directory=...)` validates the directory exists at mount time. `ensure_dirs()` MUST be called at module level BEFORE `app = FastAPI(...)` in `app.py`. This was a real bug — do not move `ensure_dirs()` into the lifespan handler only.
 
-**GPU singleton.** The worker holds a global `TTSEngine` instance loaded on first task execution. `concurrency=1` because the GPU can only handle one TTS job at a time. The engine loads both clone and design models simultaneously.
+**GPU singleton.** The worker holds a global `TTSEngine` instance loaded on first task execution. `concurrency=1` because the GPU can only handle one TTS job at a time. The engine loads both clone and design models simultaneously. Device is auto-detected (CUDA → MPS → CPU) or set via `WEIRDING_DEVICE`. MPS uses `float32` (bfloat16 is unstable for voice cloning on Metal) and `sdpa` attention (FlashAttention2 unavailable).
 
 **Audio paths.** Voices store absolute filesystem paths in SQLite. Templates use the `| basename` Jinja2 filter to extract filenames for the `/audio/voices/` StaticFiles mount.
 
@@ -102,7 +121,8 @@ All env vars use the `WEIRDING_` prefix. Defined in `config.py`.
 | `WEIRDING_WORK_DIR` | `~/weirding` | Runtime data root (uploads, output, voices, DB) |
 | `WEIRDING_PORT` | `8400` | Web server port |
 | `WEIRDING_REDIS_URL` | `redis://localhost:6379/1` | Uses DB 1 (not default 0) |
-| `WEIRDING_MODEL_SIZE` | `auto` | auto/small/large — auto picks large if >= 8GB VRAM |
+| `WEIRDING_DEVICE` | `auto` | auto/cuda/mps/cpu — auto picks CUDA > MPS > CPU |
+| `WEIRDING_MODEL_SIZE` | `auto` | auto/small/large — auto picks large if >= 8GB VRAM (CUDA only; MPS/CPU default to small) |
 | `WEIRDING_CHUNK_SIZE_WORDS` | `200` | Lower = less VRAM per chunk |
 | `WEIRDING_EPHERGENT_REPO` | parent of the repo root | Directory containing characters_data.py |
 

@@ -1,0 +1,23 @@
+# docker-compose.yml — Redis broker for WeirDing hybrid dev environment
+# App and worker run natively (not in Docker) to access GPU via MPS/CUDA.
+# Usage: docker compose up -d
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: weirding-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --appendfilename "appendonly.aof"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  redis-data:
